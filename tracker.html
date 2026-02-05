@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Work Hours Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+    </style>
+</head>
+<body class="bg-slate-50 flex items-center justify-center min-h-screen p-4">
+
+    <div id="app-container" class="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100 relative">
+        
+        <!-- Reset Confirmation Overlay -->
+        <div id="resetOverlay" class="hidden absolute inset-0 z-50 bg-white/95 backdrop-blur-sm flex items-center justify-center p-8">
+            <div class="text-center">
+                <div class="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                </div>
+                <h2 class="text-xl font-bold text-slate-800 mb-2">Reset All Time?</h2>
+                <p class="text-slate-500 mb-8">This will permanently clear all your tracked work hours.</p>
+                <div class="flex flex-col gap-3">
+                    <button onclick="confirmReset()" class="w-full bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl font-bold transition-all active:scale-95">Yes, Reset Everything</button>
+                    <button onclick="hideReset()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 py-3 rounded-xl font-semibold transition-all">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Header -->
+        <div class="bg-indigo-600 p-8 text-center text-white">
+            <svg class="w-12 h-12 mx-auto mb-4 opacity-80" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <h1 class="text-xl font-medium tracking-wide uppercase opacity-90">Work Hours Tracker</h1>
+            <div class="mt-4 flex justify-center items-baseline gap-1">
+                <span id="hours" class="text-6xl font-bold tabular-nums">00</span>
+                <span class="text-2xl font-medium opacity-70">h</span>
+                <span id="minutes" class="text-6xl font-bold tabular-nums">00</span>
+                <span class="text-2xl font-medium opacity-70">m</span>
+                <span id="seconds" class="text-4xl font-bold tabular-nums ml-2 opacity-80">00</span>
+            </div>
+        </div>
+
+        <!-- Main Controls -->
+        <div class="p-8 space-y-8">
+            <div class="flex justify-center gap-4">
+                <button id="toggleBtn" onclick="toggleClock()" class="flex-1 flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white py-4 rounded-2xl font-bold transition-all transform active:scale-95 shadow-lg shadow-emerald-200">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    <span>Start Clock</span>
+                </button>
+                
+                <button onclick="showReset()" class="px-6 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-2xl transition-all active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                </button>
+            </div>
+
+            <!-- Manual Entry Section -->
+            <div class="border-t border-slate-100 pt-8">
+                <h3 class="text-slate-500 text-sm font-semibold uppercase tracking-wider mb-4">Add Hours Manually</h3>
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <input type="number" id="manualH" placeholder="Hrs" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-2 text-center focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <input type="number" id="manualM" placeholder="Min" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-2 text-center focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <input type="number" id="manualS" placeholder="Sec" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-2 text-center focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <button onclick="addManual()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl font-semibold transition-all">Add to Total</button>
+            </div>
+        </div>
+        <div class="bg-slate-50 p-4 text-center text-slate-400 text-xs border-t border-slate-100">Progress saved automatically.</div>
+    </div>
+
+    <script>
+        let elapsedTime = parseInt(localStorage.getItem('wt_time')) || 0;
+        let isRunning = localStorage.getItem('wt_running') === 'true';
+        let lastTimestamp = parseInt(localStorage.getItem('wt_ts')) || Date.now();
+        let timer;
+
+        if (isRunning) {
+            elapsedTime += (Date.now() - lastTimestamp);
+            startTimer();
+        }
+        updateDisplay();
+
+        function updateDisplay() {
+            const totalSec = Math.floor(elapsedTime / 1000);
+            document.getElementById('hours').innerText = Math.floor(totalSec / 3600).toString().padStart(2, '0');
+            document.getElementById('minutes').innerText = Math.floor((totalSec % 3600) / 60).toString().padStart(2, '0');
+            document.getElementById('seconds').innerText = (totalSec % 60).toString().padStart(2, '0');
+            
+            const btn = document.getElementById('toggleBtn');
+            if (isRunning) {
+                btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg><span>Pause</span>`;
+                btn.className = btn.className.replace('bg-emerald-500', 'bg-amber-500').replace('shadow-emerald-200', 'shadow-amber-200');
+            } else {
+                btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>${elapsedTime > 0 ? 'Resume' : 'Start Clock'}</span>`;
+                btn.className = btn.className.replace('bg-amber-500', 'bg-emerald-500').replace('shadow-amber-200', 'shadow-emerald-200');
+            }
+            save();
+        }
+
+        function save() {
+            localStorage.setItem('wt_time', elapsedTime);
+            localStorage.setItem('wt_running', isRunning);
+            localStorage.setItem('wt_ts', Date.now());
+        }
+
+        function startTimer() {
+            let start = Date.now() - elapsedTime;
+            timer = setInterval(() => {
+                elapsedTime = Date.now() - start;
+                updateDisplay();
+            }, 1000);
+        }
+
+        function toggleClock() {
+            isRunning = !isRunning;
+            if (isRunning) startTimer();
+            else clearInterval(timer);
+            updateDisplay();
+        }
+
+        function addManual() {
+            const h = parseInt(document.getElementById('manualH').value || 0);
+            const m = parseInt(document.getElementById('manualM').value || 0);
+            const s = parseInt(document.getElementById('manualS').value || 0);
+            elapsedTime += (h * 3600 + m * 60 + s) * 1000;
+            document.getElementById('manualH').value = '';
+            document.getElementById('manualM').value = '';
+            document.getElementById('manualS').value = '';
+            updateDisplay();
+        }
+
+        function showReset() { document.getElementById('resetOverlay').classList.remove('hidden'); }
+        function hideReset() { document.getElementById('resetOverlay').classList.add('hidden'); }
+        function confirmReset() {
+            clearInterval(timer);
+            elapsedTime = 0;
+            isRunning = false;
+            localStorage.clear();
+            updateDisplay();
+            hideReset();
+        }
+    </script>
+</body>
+</html>
